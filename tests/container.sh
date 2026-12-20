@@ -20,7 +20,7 @@ openssl rand -hex 24 > "$work/key"
 chmod 0444 "$work/key"
 mount="$work/key:/run/secrets/indexer:ro"
 plugin=$("$runtime" run -d --network none --read-only --cap-drop ALL \
-    -e NEWZNAB_ENDPOINT=http://127.0.0.1:9696/2/api \
+    -e NEWZNAB_ENDPOINT=http://127.0.0.1:9696/gateway/2/api \
     -e NEWZNAB_API_KEY_FILE=file:///run/secrets/indexer \
     -e NEWZNAB_MAX_PAYLOAD_BYTES=1024 \
     -v "$mount" "$(cat "$work/image")")

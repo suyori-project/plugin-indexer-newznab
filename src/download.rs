@@ -1,4 +1,5 @@
 use crate::{NewznabPlugin, release::payload_url};
+use crate::{destination::is_file, request::Access};
 use reqwest::header::{CONTENT_DISPOSITION, LOCATION};
 use suyori_contracts::connectrpc::ConnectError;
 use suyori_contracts::suyori::plugin::v1::{
@@ -51,7 +52,12 @@ impl NewznabPlugin {
         let max = self.inner.max_payload_bytes;
         let mut current = payload_url(base, base, &req.payload_uri)?;
         for hop in 0..=MAX_REDIRECTS {
-            let response = self.get(current.clone()).await?;
+            let access = if is_file(&current) {
+                Access::File
+            } else {
+                Access::Api
+            };
+            let response = self.get(current.clone(), access).await?;
             if response.status().is_redirection() {
                 if hop == MAX_REDIRECTS {
                     break;
@@ -61,7 +67,13 @@ impl NewznabPlugin {
                     .get(LOCATION)
                     .and_then(|s| s.to_str().ok())
                     .ok_or_else(|| ConnectError::unavailable("missing redirect location"))?;
-                current = payload_url(base, &current, location)?;
+                let next = payload_url(base, &current, location)?;
+                if is_file(&current) && !is_file(&next) {
+                    return Err(ConnectError::permission_denied(
+                        "static files cannot return to the indexer API",
+                    ));
+                }
+                current = next;
                 continue;
             }
             let disposition = response

@@ -1,6 +1,9 @@
 //! Normalize release identifiers without propagating RSS credentials to clients.
 
-use crate::request::same_origin;
+use crate::{
+    destination::{file_or_proxy, is_file},
+    request::same_origin,
+};
 use suyori_contracts::connectrpc::ConnectError;
 use url::Url;
 
@@ -76,44 +79,25 @@ pub(super) fn get_by_id(endpoint: &Url, id: &str) -> Url {
     url
 }
 
-fn secret_name(name: &str) -> bool {
-    matches!(
-        name.to_ascii_lowercase().replace(['_', '-'], "").as_str(),
-        "apikey"
-            | "passkey"
-            | "token"
-            | "auth"
-            | "key"
-            | "accesstoken"
-            | "authorization"
-            | "password"
-            | "i"
-            | "r"
-            | "signature"
-            | "sig"
-    )
-}
-
 pub(super) fn payload_url(endpoint: &Url, base: &Url, raw: &str) -> Result<Url, ConnectError> {
-    let mut url = endpoint_uri(base, raw)?;
+    let url = endpoint_uri(base, raw)?;
     same_origin(endpoint, &url)?;
+    if is_file(&url) {
+        return file_or_proxy(endpoint, url);
+    }
     if let Some(id) = permalink(&url) {
         return Ok(get_by_id(endpoint, &id));
     }
     if url.path().contains(['&', '=']) {
         return Err(ConnectError::invalid_argument("invalid download path"));
     }
-    let fields: Vec<_> = url
+    let mut methods = url
         .query_pairs()
-        .into_owned()
-        .filter(|(name, _)| !secret_name(name))
-        .collect();
-    let mut methods = fields
-        .iter()
         .filter(|(name, _)| name.eq_ignore_ascii_case("t"));
     let method = methods.next();
     if methods.next().is_some()
         || method
+            .as_ref()
             .is_some_and(|(_, v)| !matches!(v.to_ascii_lowercase().as_str(), "get" | "details"))
     {
         return Err(ConnectError::permission_denied("invalid download method"));
@@ -126,12 +110,7 @@ pub(super) fn payload_url(endpoint: &Url, base: &Url, raw: &str) -> Result<Url, 
             query_id(&url).ok_or_else(|| ConnectError::invalid_argument("missing release ID"))?;
         return Ok(get_by_id(endpoint, &id));
     }
-    url.set_fragment(None);
-    url.set_query(None);
-    if !fields.is_empty() {
-        url.query_pairs_mut().extend_pairs(fields);
-    }
-    Ok(url)
+    file_or_proxy(endpoint, url)
 }
 
 #[cfg(test)]
@@ -177,6 +156,7 @@ mod tests {
             let url = payload_url(&base, &base, raw).expect("link");
             assert_eq!(url.as_str(), "https://example.invalid/api?t=get&id=9");
         }
+        let base = Url::parse("https://example.invalid/2/api").expect("base");
         let proxy = payload_url(
             &base,
             &base,

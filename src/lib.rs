@@ -9,6 +9,7 @@
 mod caps;
 mod config;
 mod cooldown;
+mod destination;
 mod download;
 mod lifecycle;
 mod newznab;

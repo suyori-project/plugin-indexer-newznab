@@ -4,6 +4,11 @@ use roxmltree::{Document, ParsingOptions};
 use suyori_contracts::connectrpc::ConnectError;
 use url::Url;
 
+pub(super) enum Access {
+    Api,
+    File,
+}
+
 const MAX_XML: usize = 8 * 1024 * 1024;
 
 pub(super) fn document(xml: &str) -> Result<Document<'_>, ConnectError> {
@@ -23,12 +28,14 @@ pub(super) fn same_origin(base: &Url, url: &Url) -> Result<(), ConnectError> {
 }
 
 impl NewznabPlugin {
-    pub(super) async fn get(&self, mut url: Url) -> Result<Response, ConnectError> {
+    pub(super) async fn get(&self, mut url: Url, access: Access) -> Result<Response, ConnectError> {
         let (endpoint, client) = self.ready_client()?;
         same_origin(endpoint, &url)?;
         self.inner.cooldown.check()?;
-        url.query_pairs_mut()
-            .append_pair("apikey", self.inner.api_key.expose());
+        if matches!(access, Access::Api) {
+            url.query_pairs_mut()
+                .append_pair("apikey", self.inner.api_key.expose());
+        }
         let response = client
             .get(url)
             .send()
@@ -78,7 +85,7 @@ impl NewznabPlugin {
     }
 
     pub(super) async fn xml(&self, url: Url) -> Result<String, ConnectError> {
-        let response = self.get(url).await?;
+        let response = self.get(url, Access::Api).await?;
         let bytes = self.body(response, MAX_XML).await?;
         String::from_utf8(bytes)
             .map_err(|_| ConnectError::unavailable("invalid indexer XML encoding"))

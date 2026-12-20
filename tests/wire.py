@@ -18,7 +18,7 @@ CAPS = (FIXTURES / "newznab-caps.xml").read_text()
 GOLDEN = (
     (FIXTURES / "newznab-tvsearch.xml")
     .read_text()
-    .replace("http://prowlarr.example.invalid:9696", BASE)
+    .replace("http://prowlarr.example.invalid:9696", BASE + "/gateway")
     .replace("REDACTED", KEY)
 )
 ITEM = GOLDEN[GOLDEN.index("<item>") : GOLDEN.index("</item>") + 7]
@@ -45,6 +45,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path.startswith("/files/"):
+            if (
+                url.query
+                or self.headers.get("X-Api-Key")
+                or self.server.server_port != 9696
+            ):
+                self.invalid.append("static file received credentials or a query")
+                self.reply(401)
+            elif url.path == "/files/release.nzb":
+                self.reply(200, NZB)
+            elif url.path == "/files/return.nzb":
+                self.reply(302, Location="/gateway/2/download?link=opaque")
+            elif url.path == "/files/invalid.nzb":
+                self.reply(200, b"<html>Login</html>")
+            else:
+                self.invalid.append("unexpected static path")
+                self.reply(404)
+            return
         query = parse_qs(url.query)
         auth = query.pop("apikey", [])
         self.requests.append((url.path, query))
@@ -78,15 +96,15 @@ class Handler(BaseHTTPRequestHandler):
             code = self.mode[3:]
             body = f'<error code="{code}" description="{KEY}"/>'
             self.reply(200, body.encode(), **{"Retry-After": "1"})
-        elif url.path == "/2/api" and method in ("tvsearch", "movie", "search"):
+        elif url.path == "/gateway/2/api" and method in ("tvsearch", "movie", "search"):
             self.search(query)
         elif (
-            url.path == "/2/api"
+            url.path == "/gateway/2/api"
             and method == "get"
             and query.get("id") == ["release-7"]
         ):
             self.reply(200, NZB)
-        elif url.path == "/2/download":
+        elif url.path == "/gateway/2/download":
             self.download(query["link"][0])
         else:
             self.invalid.append("unexpected URL")
@@ -132,10 +150,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404)
         else:
             locations = {
-                "local": "/2/download?apikey=" + KEY + "&link=opaque",
-                "loop": "/2/download?link=loop",
+                "file": "/files/release.nzb?aPiKey=" + KEY + "&token=redacted#extra",
+                "bounce": "/files/return.nzb",
+                "invalid": "/files/invalid.nzb",
+                "other": "/files/release.html",
+                "moved": "/2/download?link=opaque",
+                "local": "/gateway/2/download?apikey=" + KEY + "&link=opaque",
+                "loop": "/gateway/2/download?link=loop",
                 "foreign": "http://127.0.0.1:9797/should-never-be-contacted",
-                "bad": "/2/api?t=get&id=https://example.invalid/details/7",
+                "bad": "/gateway/2/api?t=get&id=https://example.invalid/details/7",
                 "details": "/details/release-7?apikey=" + KEY,
             }
             self.reply(301, Location=locations[link])
@@ -274,7 +297,7 @@ def search_cases():
 
 
 def downloads():
-    url = BASE + "/2/download?link="
+    url = BASE + "/gateway/2/download?link="
     local = fetch(url + "local&ApiKey=redacted&token=redacted")
     assert local["contentType"] == "application/x-nzb"
     assert base64.b64decode(local["payload"]) == NZB
@@ -282,13 +305,19 @@ def downloads():
         Handler.mode = mode
         [item] = rpc("SearchByIds", SEARCH)["candidates"]
         assert item["candidateId"] == "release-7"
-        assert item["payloadUri"] == BASE + "/2/api?t=get&id=release-7"
+        assert item["payloadUri"] == BASE + "/gateway/2/api?t=get&id=release-7"
         payload = fetch(item["payloadUri"])
         assert base64.b64decode(payload["payload"]) == NZB
         assert Handler.requests[-1][1] == {"t": ["get"], "id": ["release-7"]}
     Handler.mode = "ok"
     assert base64.b64decode(fetch(url + "details")["payload"]) == NZB
+    static = fetch(url + "file")
+    assert base64.b64decode(static["payload"]) == NZB
     for link, error in (
+        ("bounce", "permission_denied"),
+        ("invalid", "unavailable"),
+        ("other", "permission_denied"),
+        ("moved", "permission_denied"),
         ("foreign", "permission_denied"),
         ("bad", "invalid_argument"),
         ("loop", "failed_precondition"),
@@ -299,6 +328,10 @@ def downloads():
         fetch(url + link, error)
     print(
         "Details and legacy GUIDs, same-origin redirect, forbidden origin and payload limits passed"
+    )
+
+    print(
+        "Proxy prefix, credential-free files and redirect back to API blocked as expected"
     )
 
 
@@ -318,11 +351,11 @@ def failures():
         Handler.mode = mode
         before = len(Handler.requests)
         if mode == "xml501":
-            fetch("/2/download?link=opaque", "resource_exhausted")
+            fetch("/gateway/2/download?link=opaque", "resource_exhausted")
         else:
             rpc("SearchByIds", SEARCH, "resource_exhausted")
         rpc("SearchByIds", SEARCH, "resource_exhausted")
-        fetch("/2/download?link=opaque", "resource_exhausted")
+        fetch("/gateway/2/download?link=opaque", "resource_exhausted")
         assert len(Handler.requests) == before + (1 if mode == "xml501" else 2)
         time.sleep(1.1)
     Handler.mode = "ok"
