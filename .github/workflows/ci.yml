@@ -10,5 +10,18 @@ jobs:
   rust:
     uses: suyori-project/.github/.github/workflows/reusable-rust.yml@main
 
+  container:
+    name: Container conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Run the production image against an isolated Newznab fixture
+        run: ./tests/container.sh
+
   hygiene:
     uses: suyori-project/.github/.github/workflows/reusable-public-hygiene.yml@main
