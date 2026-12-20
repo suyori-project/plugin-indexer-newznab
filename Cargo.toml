@@ -17,10 +17,11 @@ name = "suyori-plugin-indexer-newznab"
 path = "src/main.rs"
 
 [dependencies]
+httpdate = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
 roxmltree = "0.21"
-suyori-contracts = { version = "0.1.0", git = "https://github.com/suyori-project/sdk-rust", rev = "706f8c5fb770a03749eb78b8d5dd9d7991fd05d8" }
-suyori-plugin-sdk = { version = "0.1.0", git = "https://github.com/suyori-project/sdk-rust", rev = "706f8c5fb770a03749eb78b8d5dd9d7991fd05d8" }
+suyori-contracts = { version = "0.1.0", git = "https://github.com/suyori-project/sdk-rust", rev = "49a653e6f122072f9696fdc435bbb627a40523fa" }
+suyori-plugin-sdk = { version = "0.1.0", git = "https://github.com/suyori-project/sdk-rust", rev = "49a653e6f122072f9696fdc435bbb627a40523fa" }
 thiserror = "2"
 time = { version = "0.3", features = ["parsing"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }

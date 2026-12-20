@@ -1,6 +1,7 @@
 //! Standalone ConnectRPC server binary for `suyori-plugin-indexer-newznab`.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::net::SocketAddr;
 use std::process::ExitCode;

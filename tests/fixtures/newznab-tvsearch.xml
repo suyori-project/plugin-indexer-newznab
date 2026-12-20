@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="1.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:newznab="http://www.newznab.com/DTD/2010/feeds/attributes/">
+  <channel>
+    <atom:link rel="self" type="application/rss+xml" />
+    <title>Prowlarr</title>
+    <item>
+      <title>Example.Series.S01E05.1080p.WEB-DL.DDP5.1.H.264-EXAMPLE</title>
+      <description />
+      <guid>release-1</guid>
+      <prowlarrindexer id="2" type="private">Example Newznab</prowlarrindexer>
+      <comments>https://example.invalid/view/1</comments>
+      <pubDate>Wed, 03 Dec 2025 15:01:00 +0000</pubDate>
+      <size>1073741824</size>
+      <link>http://prowlarr.example.invalid:9696/2/download?apikey=REDACTED&amp;link=opaque&amp;file=Example.Series.S01E05.1080p.WEB-DL.DDP5.1.H.264-EXAMPLE</link>
+      <category>5040</category>
+      <category>105040</category>
+      <enclosure url="http://prowlarr.example.invalid:9696/2/download?apikey=REDACTED&amp;link=opaque&amp;file=Example.Series.S01E05.1080p.WEB-DL.DDP5.1.H.264-EXAMPLE" length="1073741824" type="application/x-nzb" />
+      <newznab:attr name="category" value="5040" />
+      <newznab:attr name="category" value="105040" />
+      <newznab:attr name="genre" value="" />
+      <newznab:attr name="files" value="3" />
+      <newznab:attr name="grabs" value="9" />
+    </item>
+  </channel>
+</rss>

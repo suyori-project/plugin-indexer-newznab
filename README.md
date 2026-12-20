@@ -1,10 +1,12 @@
 # Suyori Newznab Indexer Plugin
 
-> **Status:** Pre-alpha plugin — paused pending Milestone 1. Verified against loopback mocks only; `?t=caps` enforcement, `<guid>` URL fallback, API key scrubbing, HTTP 429 handling, and `core` `FetchReleasePayload` wiring are tracked for post-Milestone 1. See [issue #1](https://github.com/suyori-project/plugin-indexer-newznab/issues/1) and the [Suyori Roadmap](https://github.com/orgs/suyori-project/projects/1).
+Pre-alpha. The container tests cover all six ConnectRPC methods with captured XML and a controlled HTTP server. See [issue #1](https://github.com/suyori-project/plugin-indexer-newznab/issues/1) for integration status.
 
 Generic Newznab XML indexer plugin for [Suyori](https://github.com/suyori-project), licensed under `AGPL-3.0-or-later`.
 
-`suyori-plugin-indexer-newznab` translates Suyori's `PluginService` and `IndexerPluginService` ConnectRPC contracts into standard ID-first Newznab XML queries (`t=caps`, `t=tvsearch`, `t=movie`, `t=search`), parses RSS 2.0 items with `<newznab:attr>` metadata into Usenet NZB candidates, and downloads same-origin `.nzb` payloads.
+The plugin reads [Newznab capabilities](https://newznab.readthedocs.io/en/latest/misc/api.html) before each search and uses only advertised query methods and ID parameters. If the indexer accepts no matching ID, a resolved canonical reference and title can enable a text query. The plugin checks the returned titles and requested episode or season locally.
+
+Downloads stay on the configured origin. A release carries a scrubbed link to an NZB file. If a feed only supplies a details link, the plugin extracts the release ID and requests the NZB with `t=get`. HTTP 429 and XML allowance errors 500 and 501 pause upstream requests for the retry interval, defaulting to 60 seconds.
 
 ## Configuration
 
@@ -12,7 +14,7 @@ Generic Newznab XML indexer plugin for [Suyori](https://github.com/suyori-projec
 | --- | --- | --- | --- |
 | `SUYORI_LISTEN_ADDR` | No | `0.0.0.0:8081` | TCP listen address for ConnectRPC/gRPC traffic |
 | `NEWZNAB_ENDPOINT` | Yes | — | Newznab XML API endpoint URL (for example `https://indexer.example/api`) |
-| `NEWZNAB_API_KEY_FILE` | Yes | — | `file://` URI or local path containing the Newznab API key |
+| `NEWZNAB_API_KEY_FILE` | Yes | — | Mounted key file, for example `file:///run/secrets/indexer` |
 | `NEWZNAB_INDEXER_NAME` | No | `newznab` | Fallback indexer display name when RSS `<channel><title>` is absent |
 | `NEWZNAB_TIMEOUT_MS` | No | `15000` | Upstream HTTP request timeout in milliseconds |
 | `NEWZNAB_CATEGORIES` | No | — | Optional comma-separated Newznab category IDs (`cat=...`) |
@@ -29,4 +31,8 @@ Generic Newznab XML indexer plugin for [Suyori](https://github.com/suyori-projec
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --locked
+cargo deny check
+./tests/container.sh
 ```
+
+The container test needs Docker or `CONTAINER_RUNTIME=podman` and OpenSSL. It runs the production image on an isolated network, tests failure and recovery, and repeats the startup and search checks after a restart. See the [fixture provenance](tests/fixtures/README.md).
