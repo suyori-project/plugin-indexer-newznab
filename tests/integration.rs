@@ -223,7 +223,7 @@ async fn search_by_ids_and_fetch_nzb_payload_work_end_to_end() {
                 canonical_episode_id: "0194f000-0000-7000-8000-000000000022".into(),
                 canonical_media_id: "0194f000-0000-7000-8000-000000000021".into(),
                 season_number: Some(2),
-                episode_number: 7,
+                episode_number: Some(7),
                 ..Default::default()
             }),
             include_season_packs: false,
