@@ -43,7 +43,8 @@ impl NewznabPlugin {
         if request.include_season_packs
             && request.episode.as_option().is_some_and(|ep| {
                 ep.season_number.is_some()
-                    && (ep.episode_number > 0 || ep.absolute_number.is_some_and(|n| n > 0))
+                    && (ep.episode_number.is_some_and(|n| n > 0)
+                        || ep.absolute_number.is_some_and(|n| n > 0))
             })
             && results.candidates.len() < limit as usize
             && let Err(error) = self.pages(&query(true)?, &mut results).await

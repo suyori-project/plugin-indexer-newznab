@@ -131,9 +131,9 @@ impl<'a> Lookup<'a> {
             .as_option()
             .filter(|_| !pack)
             .and_then(|ep| {
-                (ep.episode_number > 0)
-                    .then_some(ep.episode_number)
-                    .or(ep.absolute_number.filter(|n| *n > 0))
+                ep.episode_number
+                    .filter(|n| *n > 0)
+                    .or_else(|| ep.absolute_number.filter(|n| *n > 0))
             });
         let missing_filter = (season.is_some() && !method.params.contains("season"))
             || (episode.is_some() && !method.params.contains("ep"));
